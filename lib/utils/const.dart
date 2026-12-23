@@ -1,7 +1,7 @@
 // ignore_for_file: unnecessary_string_interpolations, constant_identifier_names
 
 class TencentIMSDKCONST {
-  static const String version = '8.9.7540+2';
+  static const String version = '8.9.7540+3';
 
   static const int Flutter = 1;
   static const int FlutterUIKit = 2;

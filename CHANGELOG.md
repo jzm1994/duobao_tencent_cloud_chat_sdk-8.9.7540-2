@@ -1,3 +1,6 @@
+## 8.9.7540+3
+* Fixed the issue where re-initializing the SDK after uninitialization resulted in no response.
+
 ## 8.9.7540+2
 * Fixed the issue where the onAllGroupMembersMuted callback was not triggered after calling muteAllGroupMembers.
 

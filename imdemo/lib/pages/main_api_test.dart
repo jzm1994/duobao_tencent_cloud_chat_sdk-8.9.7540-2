@@ -659,6 +659,75 @@ class _MainAPITestState extends State<MainAPITest> {
     TencentImSDKPlugin.v2TIMManager.callExperimentalAPI(api: "internal_operation_set_env", param: param);
   }
 
+  /// 复现 logout → reLogin 卡死场景（并发版，模拟 client_uikit Demo 真实时序）
+  Future<void> _reproduceLogoutReloginHang() async {
+    String userID = _loginUserController.text;
+    String userSig = GenerateDevUsersigForTest(sdkappid: IMConfig.sdkappid, key: IMConfig.appKey)
+        .genSig(userID: userID, expireTime: IMConfig.expireTime);
+
+    _logManager.updateLogText('===== 并发复现: logout→reLogin =====');
+
+    _logManager.updateLogText('[Step1] initSDK + login ...');
+    await TencentImSDKPlugin.v2TIMManager.initSDK(
+      sdkAppID: IMConfig.sdkappid, loglevel: LogLevelEnum.V2TIM_LOG_INFO, listener: _listenerManager.sdkListener);
+    var loginRes = await TencentImSDKPlugin.v2TIMManager.login(userID: userID, userSig: userSig);
+    _logManager.updateLogText('[Step1] login result: ${loginRes.code} ${loginRes.desc}');
+    if (loginRes.code != 0) { _logManager.updateLogText('首次登录失败，终止'); return; }
+
+    _logManager.updateLogText('[Step2] logout (LoginStore 路径) ...');
+    var logoutRes = await TencentImSDKPlugin.v2TIMManager.logout();
+    _logManager.updateLogText('[Step2] logout result: ${logoutRes.code}');
+
+    _logManager.updateLogText('[Step3] TUILogin.logout: logout + unInitSDK (no await) ...');
+    _tuiLoginLogout();
+
+    _logManager.updateLogText('[Step4] re-initSDK + login ...');
+    var reInitRes = await TencentImSDKPlugin.v2TIMManager.initSDK(
+      sdkAppID: IMConfig.sdkappid, loglevel: LogLevelEnum.V2TIM_LOG_INFO, listener: _listenerManager.sdkListener);
+    _logManager.updateLogText('[Step4] re-initSDK result: ${reInitRes.code}');
+    var reLoginRes = await TencentImSDKPlugin.v2TIMManager.login(userID: userID, userSig: userSig);
+    _logManager.updateLogText('[Step4] re-login result: ${reLoginRes.code} ${reLoginRes.desc}');
+    _logManager.updateLogText('===== 并发复现结束 =====');
+  }
+
+  void _tuiLoginLogout() async {
+    var res = await TencentImSDKPlugin.v2TIMManager.logout();
+    if (res.code == 0) {
+      await TencentImSDKPlugin.v2TIMManager.unInitSDK();
+    }
+  }
+
+  /// 复现 logout → reLogin 卡死场景（串行版，排除并发因素）
+  Future<void> _reproduceLogoutReloginSerial() async {
+    String userID = _loginUserController.text;
+    String userSig = GenerateDevUsersigForTest(sdkappid: IMConfig.sdkappid, key: IMConfig.appKey)
+        .genSig(userID: userID, expireTime: IMConfig.expireTime);
+
+    _logManager.updateLogText('===== 串行复现: logout→unInit→initSDK→login =====');
+
+    _logManager.updateLogText('[Step1] initSDK + login ...');
+    await TencentImSDKPlugin.v2TIMManager.initSDK(
+      sdkAppID: IMConfig.sdkappid, loglevel: LogLevelEnum.V2TIM_LOG_INFO, listener: _listenerManager.sdkListener);
+    var loginRes = await TencentImSDKPlugin.v2TIMManager.login(userID: userID, userSig: userSig);
+    _logManager.updateLogText('[Step1] login result: ${loginRes.code}');
+    if (loginRes.code != 0) { _logManager.updateLogText('首次登录失败，终止'); return; }
+
+    _logManager.updateLogText('[Step2] logout ...');
+    await TencentImSDKPlugin.v2TIMManager.logout();
+
+    _logManager.updateLogText('[Step3] unInitSDK ...');
+    await TencentImSDKPlugin.v2TIMManager.unInitSDK();
+    _logManager.updateLogText('[Step3] unInitSDK done');
+
+    _logManager.updateLogText('[Step4] re-initSDK + login ...');
+    var reInitRes = await TencentImSDKPlugin.v2TIMManager.initSDK(
+      sdkAppID: IMConfig.sdkappid, loglevel: LogLevelEnum.V2TIM_LOG_INFO, listener: _listenerManager.sdkListener);
+    _logManager.updateLogText('[Step4] re-initSDK result: ${reInitRes.code}');
+    var reLoginRes = await TencentImSDKPlugin.v2TIMManager.login(userID: userID, userSig: userSig);
+    _logManager.updateLogText('[Step4] re-login result: ${reLoginRes.code}');
+    _logManager.updateLogText('===== 串行复现结束 =====');
+  }
+
   // 使用全局监听器管理器注册所有监听器
   void _registerAllListeners() {
     _listenerManager.registerAllListeners();
@@ -914,6 +983,8 @@ class _MainAPITestState extends State<MainAPITest> {
       _buildDynamicButton('setOfflinePushConfig(VOIP)', (){_setOfflinePushConfig(isVoip: true);}),
       _buildDynamicButton('doBackground', _doBackground),
       _buildDynamicButton('doForeground', _doForeground),
+      _buildDynamicButton('复现:并发logout→reLogin', _reproduceLogoutReloginHang),
+      _buildDynamicButton('复现:串行logout→reLogin', _reproduceLogoutReloginSerial),
     ];
 
     return BaseAPITest(

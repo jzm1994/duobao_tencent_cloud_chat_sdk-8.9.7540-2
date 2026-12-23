@@ -435,19 +435,67 @@ class TIMManager {
     });
   }
 
+  static const Set<String> _syncExperimentalAPIs = {
+    'internal_operation_sso_data',
+    'internal_operation_set_env',
+    'internal_operation_disable_crash_report',
+    'internal_operation_set_ipv6_prior',
+    'internal_operation_set_max_retry_count',
+    'internal_operation_set_packet_request_timeout',
+    'internal_operation_set_custom_server_info',
+    'internal_operation_enable_quic_channel',
+    'internal_operation_set_sm4_gcm_callback',
+    'internal_operation_init_local_storage',
+    'internal_operation_set_cos_save_region_for_conversation',
+    'internal_operation_set_ui_platform',
+    'internal_operation_set_database_encrypt_info',
+    'internal_operation_set_log_setting',
+    'internal_operation_write_log',
+    'internal_operation_update_proxy_info',
+    'internal_operation_set_application_id',
+    'internal_operation_set_ignore_repeat_login',
+    'internal_operation_set_custom_login_info',
+    'internal_operation_disable_http_request',
+    'internal_operation_set_network_info',
+    'internal_operation_set_custom_upload_callback',
+  };
+
   Future<V2TimValueCallback<Object>> callExperimentalAPI({
     required String api,
     Object? param,
   }) async {
-    String userData = Tools.generateUserData('callExperimentalAPI');
-    Completer<V2TimValueCallback<Object>> completer = Completer();
-    NativeLibraryManager.addTimValueCallback2Map<Object>(userData, completer);
-
     Map<String, dynamic> cJsonParam = {};
     if (param is Map<String, dynamic>) {
       cJsonParam = Map<String, dynamic>.from(param);
     }
     cJsonParam['request_internal_operation'] = api;
+
+    // C 层直接通过返回值传递数据，不走回调
+    if (api == 'internal_operation_get_login_account_type') {
+      Pointer<Char> pCJsonParam = Tools.string2PointerChar(json.encode(cJsonParam));
+      Pointer<Void> pUserData = Tools.string2PointerVoid('');
+      int accountType = NativeLibraryManager.bindings.DartCallExperimentalAPI(pCJsonParam, pUserData);
+      Tools.freePointers([pCJsonParam, pUserData]);
+      return V2TimValueCallback<Object>(code: 0, desc: '', data: accountType);
+    }
+
+    // C 层同步操作，不会触发回调，直接返回结果
+    if (_syncExperimentalAPIs.contains(api)) {
+      Pointer<Char> pCJsonParam = Tools.string2PointerChar(json.encode(cJsonParam));
+      Pointer<Void> pUserData = Tools.string2PointerVoid('');
+      int result = NativeLibraryManager.bindings.DartCallExperimentalAPI(pCJsonParam, pUserData);
+      Tools.freePointers([pCJsonParam, pUserData]);
+      if (result != TIMResult.TIM_SUCC.value) {
+        return V2TimValueCallback<Object>(code: TIMErrCode.ERR_INVALID_PARAMETERS.value, desc: "invalid parameter");
+      }
+      return V2TimValueCallback<Object>(code: 0, desc: '');
+    }
+
+    // C 层异步操作，通过回调返回结果
+    String userData = Tools.generateUserData('callExperimentalAPI');
+    Completer<V2TimValueCallback<Object>> completer = Completer();
+    NativeLibraryManager.addTimValueCallback2Map<Object>(userData, completer);
+
     Pointer<Char> pCJsonParam = Tools.string2PointerChar(json.encode(cJsonParam));
     Pointer<Void> pUserData = Tools.string2PointerVoid(userData);
 
@@ -458,7 +506,14 @@ class TIMManager {
       return V2TimValueCallback<Object>(code: TIMErrCode.ERR_INVALID_PARAMETERS.value, desc: "invalid parameter");
     }
 
-    return completer.future.then((value) {
+    return completer.future.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        NativeLibraryManager.removeTimCallbackFromMap(userData);
+        Tools.freePointers([pCJsonParam, pUserData]);
+        return V2TimValueCallback<Object>(code: TIMErrCode.ERR_INVALID_PARAMETERS.value, desc: "callExperimentalAPI timeout, api: $api");
+      },
+    ).then((value) {
       NativeLibraryManager.removeTimCallbackFromMap(userData);
       Tools.freePointers([pCJsonParam, pUserData]);
       return value;

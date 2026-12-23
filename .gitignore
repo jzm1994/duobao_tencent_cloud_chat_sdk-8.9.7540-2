@@ -1,0 +1,63 @@
+# 本机和 IDE 状态
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.log
+
+# Dart / Flutter 插件和 imdemo
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec_overrides.yaml
+/pubspec.lock
+build/
+coverage/
+doc/api/
+
+# Android / Gradle。保留 Gradle Wrapper 和 SDK 随包原生库。
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+local.properties
+captures/
+/imdemo/android/app/debug/
+/imdemo/android/app/profile/
+/imdemo/android/app/release/
+
+# Xcode / CocoaPods
+Pods/
+.symlinks/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+**/Flutter/Generated.xcconfig
+**/Flutter/flutter_export_environment.sh
+**/Flutter/ephemeral/
+/imdemo/ios/Runner/GeneratedPluginRegistrant.*
+
+# Windows / OpenHarmony
+.vs/
+**/flutter/ephemeral/
+.hvigor/
+oh_modules/
+.preview/
+
+# 本地配置和签名文件
+.env
+.env.*
+key.properties
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+google-services.json
+agconnect-services.json
+GoogleService-Info.plist
